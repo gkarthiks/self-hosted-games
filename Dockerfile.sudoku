@@ -1,0 +1,25 @@
+# Stage 1: Build React + Vite + Tailwind v4 SPA
+FROM node:lts-alpine AS web-builder
+WORKDIR /src/web/sudoku
+COPY web/sudoku/package*.json ./
+RUN npm ci
+COPY web/sudoku/ ./
+RUN npm run build
+
+# Stage 2: Build static Go binary with embedded SPA & migrations
+FROM golang:1.27-alpine AS go-builder
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+COPY --from=web-builder /src/web/sudoku/dist ./cmd/sudoku/dist
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/sudoku ./cmd/sudoku
+
+# Stage 3: Minimal non-root runtime
+FROM gcr.io/distroless/static-debian12:nonroot
+WORKDIR /
+COPY --from=go-builder /out/sudoku /sudoku
+EXPOSE 8080
+USER nonroot:nonroot
+ENTRYPOINT ["/sudoku"]
+

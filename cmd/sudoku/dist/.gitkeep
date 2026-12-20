@@ -1,0 +1,3 @@
+cmd/sudoku/dist/*
+!cmd/sudoku/dist/.gitkeep
+
