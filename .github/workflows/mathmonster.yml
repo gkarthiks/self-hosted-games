@@ -1,4 +1,4 @@
-name: Build & Push Math Monster
+name: Build & Push Math Monster Image
 
 on:
   push:
@@ -8,6 +8,8 @@ on:
       - "internal/games/mathmonster/**"
       - "web/mathmonster/**"
       - "build/mathmonster/Dockerfile"
+      - "go.mod"
+      - "go.sum"
       - ".github/workflows/mathmonster.yml"
   workflow_dispatch:
 
@@ -21,24 +23,42 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: docker/login-action@v3
+      - name: Run Go tests
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27"
+      - run: go test -race ./internal/games/mathmonster/...
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: docker/metadata-action@v5
+      - name: Extract metadata
         id: meta
+        uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/gkarthiks/mathmonster
+          images: ghcr.io/gkarthiks/self-hosted-games/mathmonster
           tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
             type=sha,prefix=sha-
-            type=raw,value=latest
 
-      - uses: docker/build-push-action@v6
+      - name: Build and push
+        uses: docker/build-push-action@v6
         with:
           context: .
           file: build/mathmonster/Dockerfile
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

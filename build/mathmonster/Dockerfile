@@ -7,7 +7,7 @@ COPY web/mathmonster/ ./
 RUN npm run build
 
 # Stage 2: Build Go backend
-FROM golang:1.24-alpine AS go-builder
+FROM golang:1.27-alpine AS go-builder
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

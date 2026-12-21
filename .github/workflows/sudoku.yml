@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - "cmd/sudoku/**"
-      - "internal/**"
+      - "internal/games/sudoku/**"
       - "migrations/**"
       - "web/sudoku/**"
       - "Dockerfile.sudoku"
