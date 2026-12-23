@@ -53,15 +53,11 @@ func main() {
 	profiles.NewHandler(pool, authMgr).RegisterRoutes(mux)
 	sudoku.NewHandler(pool, authMgr, n8nWebhookURL).RegisterRoutes(mux)
 
-	// Serve embedded React SPA with fallback to index.html for client-side routes.
+	// Serve embedded React SPA under /sudoku/ with fallback to index.html for client-side routes.
 	distSub, err := fs.Sub(webDistFS, "dist")
 	if err == nil {
 		fileServer := http.FileServer(http.FS(distSub))
-		mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-			if strings.HasPrefix(r.URL.Path, "/api/") {
-				http.NotFound(w, r)
-				return
-			}
+		spa := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			path := strings.TrimPrefix(r.URL.Path, "/")
 			if path == "" {
 				path = "index.html"
@@ -71,6 +67,11 @@ func main() {
 			}
 			fileServer.ServeHTTP(w, r)
 		})
+
+		mux.HandleFunc("GET /sudoku", func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "/sudoku/", http.StatusMovedPermanently)
+		})
+		mux.Handle("/sudoku/", http.StripPrefix("/sudoku", spa))
 	}
 
 	srv := &http.Server{
