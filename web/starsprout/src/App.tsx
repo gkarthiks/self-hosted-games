@@ -54,7 +54,10 @@ export default function App() {
             <div className="text-xs text-slate-300">🌼 {stats?.starsPlanted ?? 0} blooms · 📖 {stats?.storiesRead ?? 0} stories · 🔥 {stats?.streakDays ?? 0}d</div>
           </div>
         </div>
-        <button onClick={async () => { await api.logout(); setProfile(null); setStats(null); }} className="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-300">Switch</button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <a href="/" className="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 hover:text-white">← Portal</a>
+          <button onClick={async () => { await api.logout(); setProfile(null); setStats(null); }} className="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-300">Switch</button>
+        </div>
       </header>
 
       {error && <div className="p-3 rounded-xl bg-rose-950/70 border border-rose-700 text-rose-200 text-sm">{error}</div>}

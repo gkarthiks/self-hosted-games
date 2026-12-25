@@ -63,13 +63,16 @@ export default function App() {
             <div className="text-xs text-slate-300">{stats?.rank ?? "Puddle Paddler"} · 🪙 {stats?.coins ?? 0} · ⭐ {stats?.totalStars ?? 0} · 🔥 {stats?.streakDays ?? 0}d</div>
           </div>
         </div>
-        <button
-          onClick={async () => { await api.logout(); setProfile(null); setStats(null); }}
-          className="p-2 rounded-xl bg-slate-900/90 border border-slate-700 text-slate-300 hover:text-white text-xs font-bold"
-          title="Switch Profile"
-        >
-          Switch
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <a href="/" className="px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-slate-700 text-slate-200 hover:text-white text-xs font-bold">← Portal</a>
+          <button
+            onClick={async () => { await api.logout(); setProfile(null); setStats(null); }}
+            className="px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-slate-700 text-slate-300 hover:text-white text-xs font-bold"
+            title="Switch Profile"
+          >
+            Switch
+          </button>
+        </div>
       </header>
 
       {error && <div className="p-3 rounded-xl bg-rose-950/80 border border-rose-700 text-rose-200 text-sm">{error}</div>}

@@ -254,6 +254,12 @@ export function ProfileGate({ onAuthenticated }: Props) {
             </button>
           </div>
         )}
+
+        <div className="text-center">
+          <a href="/" className="text-xs font-medium text-slate-400 hover:text-white transition">
+            ← Back to Games Portal
+          </a>
+        </div>
       </div>
     </div>
   );

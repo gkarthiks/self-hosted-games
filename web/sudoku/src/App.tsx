@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Eraser, Lightbulb, LogOut, Pause, Pencil, Play, PlusCircle, Trophy, Undo2 } from 'lucide-react';
+import { Eraser, Home, Lightbulb, LogOut, Pause, Pencil, Play, PlusCircle, Trophy, Undo2 } from 'lucide-react';
 import { api } from './api';
 import { LeaderboardModal } from './components/LeaderboardModal';
 import { ProfileGate } from './components/ProfileGate';
@@ -244,6 +244,14 @@ export default function App() {
         </div>
 
         <div className="flex items-center gap-1.5">
+          <a
+            href="/"
+            className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800"
+            title="Back to Portal"
+            aria-label="Back to Portal"
+          >
+            <Home className="h-4 w-4" />
+          </a>
           <button
             onClick={() => setShowRecords(true)}
             className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-amber-400 hover:bg-slate-800"
