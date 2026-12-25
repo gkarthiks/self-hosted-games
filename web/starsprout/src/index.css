@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+@layer base {
+  html, body {
+    background: radial-gradient(circle at top, #064e3b 0%, #0b1120 62%);
+    color: #f8fafc;
+    color-scheme: dark;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+  }
+}
+
+.safe-top { padding-top: max(env(safe-area-inset-top), 0.75rem); }
+.safe-bottom { padding-bottom: max(env(safe-area-inset-bottom), 1rem); }
