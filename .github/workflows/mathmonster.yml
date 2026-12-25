@@ -6,6 +6,8 @@ on:
     paths:
       - "cmd/mathmonster/**"
       - "internal/games/mathmonster/**"
+      - "internal/platform/**"
+      - "migrations/**"
       - "web/mathmonster/**"
       - "build/mathmonster/Dockerfile"
       - "go.mod"

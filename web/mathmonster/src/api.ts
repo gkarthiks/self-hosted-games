@@ -1,48 +1,51 @@
-import type { Battle, BattleMode, BattleResult, Boss, DuelEntry, PlayerStats, Realm, Topic } from "./types";
+import type { Battle, BattleMode, BattleResult, Boss, DuelEntry, PlayerStats, Profile, Realm, Topic } from "./types";
 
-async function json<T>(res: Response): Promise<T> {
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, {
+    credentials: "include",
+    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+    ...init,
+  });
+  const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(body.error || `Request failed (${res.status})`);
+    throw new Error(data.error || `Request failed (${res.status})`);
   }
-  return res.json();
+  return data as T;
 }
 
 export const api = {
-  getRealms: () =>
-    fetch("/api/mathmonster/realms").then((r) => json<{ realms: Realm[]; bosses: Boss[] }>(r)),
+  me: () => request<Profile>("/api/me"),
+  listProfiles: () => request<Profile[]>("/api/profiles"),
+  createProfile: (body: { name: string; age: number; pin?: string; avatar_color: string }) =>
+    request<Profile>("/api/profiles", { method: "POST", body: JSON.stringify(body) }),
+  selectProfile: (id: string, pin?: string) =>
+    request<Profile>(`/api/profiles/${id}/select`, { method: "POST", body: JSON.stringify({ pin: pin ?? "" }) }),
+  logout: () => request<{ ok: boolean }>("/api/profiles/logout", { method: "POST" }),
+
+  getRealms: () => request<{ realms: Realm[]; bosses: Boss[] }>("/api/mathmonster/realms"),
 
   startBoss: (bossId: string, seed?: string) =>
-    fetch("/api/mathmonster/battles/boss", {
+    request<Battle>("/api/mathmonster/battles/boss", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ bossId, seed }),
-    }).then((r) => json<Battle>(r)),
+    }),
 
   startArena: (mode: BattleMode, grade: number, topic: Topic, count: number, seed?: string) =>
-    fetch("/api/mathmonster/battles/arena", {
+    request<Battle>("/api/mathmonster/battles/arena", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ mode, grade, topic, count, seed }),
-    }).then((r) => json<Battle>(r)),
+    }),
 
-  startDaily: (grade: number) =>
-    fetch(`/api/mathmonster/battles/daily?grade=${grade}`).then((r) => json<Battle>(r)),
+  startDaily: (grade: number) => request<Battle>(`/api/mathmonster/battles/daily?grade=${grade}`),
 
   completeBattle: (result: BattleResult) =>
-    fetch("/api/mathmonster/battles/complete", {
+    request<{ saved: boolean; xpEarned: number }>("/api/mathmonster/battles/complete", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(result),
-    }).then((r) => json<{ saved: boolean; xpEarned: number }>(r)),
+    }),
 
   getDuelLeaderboard: (seed: string) =>
-    fetch(`/api/mathmonster/duels/${encodeURIComponent(seed)}`).then((r) =>
-      json<{ seed: string; entries: DuelEntry[] }>(r)
-    ),
+    request<{ seed: string; entries: DuelEntry[] }>(`/api/mathmonster/duels/${encodeURIComponent(seed)}`),
 
-  getPlayerStats: (playerId: string) =>
-    fetch(`/api/mathmonster/players/${encodeURIComponent(playerId)}/stats`).then((r) =>
-      json<PlayerStats>(r)
-    ),
+  getStats: () => request<PlayerStats>("/api/mathmonster/stats"),
 };

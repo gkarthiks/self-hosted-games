@@ -6,7 +6,6 @@ import type { Block, Level, Point } from "../types";
 interface Props {
   level: Level;
   isDaily: boolean;
-  playerId: string;
   onExit: (refreshStats: boolean) => void;
   onNextLevel?: () => void;
 }
@@ -47,7 +46,7 @@ function blockWidthPx(b: Block) {
 const BLOCK_H = 44;
 const MONSTER_R = 34;
 
-export function Stage({ level, isDaily, playerId, onExit, onNextLevel }: Props) {
+export function Stage({ level, isDaily, onExit, onNextLevel }: Props) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const startRef = useRef(Date.now());
   const prevOpenRef = useRef(false);
@@ -196,7 +195,6 @@ export function Stage({ level, isDaily, playerId, onExit, onNextLevel }: Props) 
     let xpEarned = level.xpReward;
     try {
       const res = await api.completeLevel({
-        playerId,
         worldId: level.worldId,
         levelNum: level.levelNum,
         seed: level.seed,

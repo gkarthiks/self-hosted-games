@@ -1,25 +1,35 @@
-import type { Level, PlayerStats, World, WorldID } from "./types";
+import type { Level, PlayerStats, Profile, World, WorldID } from "./types";
 
-async function json<T>(res: Response): Promise<T> {
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, {
+    credentials: "include",
+    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+    ...init,
+  });
+  const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(body.error || `Request failed (${res.status})`);
+    throw new Error(data.error || `Request failed (${res.status})`);
   }
-  return res.json();
+  return data as T;
 }
 
 export const api = {
-  getWorlds: () =>
-    fetch("/api/munchmath/worlds").then((r) => json<{ worlds: World[] }>(r)),
+  me: () => request<Profile>("/api/me"),
+  listProfiles: () => request<Profile[]>("/api/profiles"),
+  createProfile: (body: { name: string; age: number; pin?: string; avatar_color: string }) =>
+    request<Profile>("/api/profiles", { method: "POST", body: JSON.stringify(body) }),
+  selectProfile: (id: string, pin?: string) =>
+    request<Profile>(`/api/profiles/${id}/select`, { method: "POST", body: JSON.stringify({ pin: pin ?? "" }) }),
+  logout: () => request<{ ok: boolean }>("/api/profiles/logout", { method: "POST" }),
+
+  getWorlds: () => request<{ worlds: World[] }>("/api/munchmath/worlds"),
 
   getLevel: (worldId: WorldID, levelNum: number) =>
-    fetch(`/api/munchmath/worlds/${worldId}/levels/${levelNum}`).then((r) => json<Level>(r)),
+    request<Level>(`/api/munchmath/worlds/${worldId}/levels/${levelNum}`),
 
-  getDaily: () =>
-    fetch("/api/munchmath/daily").then((r) => json<Level>(r)),
+  getDaily: () => request<Level>("/api/munchmath/daily"),
 
   completeLevel: (payload: {
-    playerId: string;
     worldId: WorldID;
     levelNum: number;
     seed: string;
@@ -27,14 +37,10 @@ export const api = {
     moves: number;
     durationMs: number;
   }) =>
-    fetch("/api/munchmath/levels/complete", {
+    request<{ saved: boolean; stars: number; xpEarned: number }>("/api/munchmath/levels/complete", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-    }).then((r) => json<{ saved: boolean; stars: number; xpEarned: number }>(r)),
+    }),
 
-  getPlayerStats: (playerId: string) =>
-    fetch(`/api/munchmath/players/${encodeURIComponent(playerId)}/stats`).then((r) =>
-      json<PlayerStats>(r)
-    ),
+  getStats: () => request<PlayerStats>("/api/munchmath/stats"),
 };

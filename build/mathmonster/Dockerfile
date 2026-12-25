@@ -13,6 +13,8 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/mathmonster ./cmd/mathmonster
 COPY internal/games/mathmonster ./internal/games/mathmonster
+COPY internal/platform ./internal/platform
+COPY migrations ./migrations
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/mathmonster ./cmd/mathmonster
 
 # Stage 3: Minimal runtime

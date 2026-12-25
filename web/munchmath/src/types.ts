@@ -1,3 +1,12 @@
+export interface Profile {
+  id: string;
+  name: string;
+  age: number;
+  has_pin: boolean;
+  avatar_color: string;
+  created_at: string;
+}
+
 export type WorldID =
   | "meadow-munch"
   | "cavern-balance"

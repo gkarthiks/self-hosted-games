@@ -2,16 +2,16 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { BattleScreen } from "./components/BattleScreen";
 import { MonsterSprite } from "./components/MonsterSprite";
-import type { Battle, Boss, PlayerStats, Realm, Topic } from "./types";
+import { ProfileGate } from "./components/ProfileGate";
+import type { Battle, Boss, PlayerStats, Profile, Realm, Topic } from "./types";
 
 type Tab = "realms" | "arena" | "duel" | "trophies";
 
 const TOPICS: Topic[] = ["all", "addition", "subtraction", "multiplication", "division", "fractions", "decimals", "algebra"];
 
 export default function App() {
-  const [playerId, setPlayerId] = useState(() => localStorage.getItem("mm_player") || "Karthik");
-  const [editingName, setEditingName] = useState(false);
-  const [nameInput, setNameInput] = useState(playerId);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [booting, setBooting] = useState(true);
 
   const [tab, setTab] = useState<Tab>("realms");
   const [realms, setRealms] = useState<Realm[]>([]);
@@ -27,36 +27,45 @@ export default function App() {
   const [duelSeed, setDuelSeed] = useState("");
 
   useEffect(() => {
+    api.me()
+      .then(setProfile)
+      .catch(() => setProfile(null))
+      .finally(() => setBooting(false));
+  }, []);
+
+  useEffect(() => {
     api.getRealms().then((data) => {
       setRealms(data.realms);
       setBosses(data.bosses);
     }).catch((e) => setError(e.message));
   }, []);
 
-  const loadStats = (pid: string) => {
-    api.getPlayerStats(pid).then(setStats).catch(() => {});
+  const loadStats = () => {
+    api.getStats().then(setStats).catch(() => {});
   };
 
   useEffect(() => {
-    loadStats(playerId);
-  }, [playerId]);
+    if (profile) {
+      loadStats();
+    }
+  }, [profile]);
 
-  const savePlayer = () => {
-    const clean = nameInput.trim();
-    if (!clean) return;
-    localStorage.setItem("mm_player", clean);
-    setPlayerId(clean);
-    setEditingName(false);
-  };
+  if (booting) {
+    return <div className="min-h-dvh flex items-center justify-center text-slate-400">Loading...</div>;
+  }
+
+  if (!profile) {
+    return <ProfileGate onAuthenticated={setProfile} />;
+  }
 
   if (activeBattle) {
     return (
       <BattleScreen
         battle={activeBattle}
-        playerId={playerId}
+        playerName={profile.name}
         onExit={(refresh) => {
           setActiveBattle(null);
-          if (refresh) loadStats(playerId);
+          if (refresh) loadStats();
         }}
       />
     );
@@ -67,35 +76,41 @@ export default function App() {
   return (
     <div className="min-h-dvh max-w-md mx-auto flex flex-col p-4 safe-top safe-bottom space-y-4">
       {/* Header */}
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-black tracking-tight text-white">Math Monster</h1>
-          <div className="text-xs text-slate-400">
-            {stats?.rank ?? "Math Apprentice"} · {stats?.totalXp ?? 0} XP · 🔥 {stats?.dailyStreak ?? 0}d
+      <header className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <div
+            className="h-9 w-9 rounded-full flex items-center justify-center font-bold text-sm text-white shrink-0"
+            style={{ backgroundColor: profile.avatar_color }}
+          >
+            {profile.name[0]?.toUpperCase()}
+          </div>
+          <div>
+            <h1 className="text-base font-black tracking-tight text-white leading-tight">
+              Math Monster · <span className="text-indigo-300">{profile.name}</span>
+            </h1>
+            <div className="text-xs text-slate-400">
+              {stats?.rank ?? "Math Apprentice"} · {stats?.totalXp ?? 0} XP · 🔥 {stats?.dailyStreak ?? 0}d
+            </div>
           </div>
         </div>
 
-        {editingName ? (
-          <div className="flex gap-1.5">
-            <input
-              value={nameInput}
-              onChange={(e) => setNameInput(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && savePlayer()}
-              className="w-24 px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-sm text-white"
-              autoFocus
-            />
-            <button onClick={savePlayer} className="px-2.5 py-1 rounded-lg bg-indigo-500 text-xs font-bold text-white">
-              OK
-            </button>
-          </div>
-        ) : (
-          <button
-            onClick={() => { setNameInput(playerId); setEditingName(true); }}
-            className="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-sm font-bold text-indigo-300"
-          >
-            👤 {playerId}
-          </button>
-        )}
+        <button
+          onClick={async () => {
+            await api.logout();
+            setProfile(null);
+            setStats(null);
+            setActiveBattle(null);
+          }}
+          className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white transition"
+          title="Switch Profile"
+          aria-label="Switch Profile"
+        >
+          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" x2="9" y1="12" y2="12" />
+          </svg>
+        </button>
       </header>
 
       {error && (

@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import { ProfileGate } from "./components/ProfileGate";
 import { Stage } from "./components/Stage";
-import type { Level, PlayerStats, World, WorldID } from "./types";
+import type { Level, PlayerStats, Profile, World, WorldID } from "./types";
 
 export default function App() {
-  const [playerId, setPlayerId] = useState(() => localStorage.getItem("munch_player") || "Karthik");
-  const [editingName, setEditingName] = useState(false);
-  const [nameInput, setNameInput] = useState(playerId);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [booting, setBooting] = useState(true);
 
   const [worlds, setWorlds] = useState<World[]>([]);
   const [selectedWorld, setSelectedWorld] = useState<World | null>(null);
@@ -15,24 +15,25 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    api.me()
+      .then(setProfile)
+      .catch(() => setProfile(null))
+      .finally(() => setBooting(false));
+  }, []);
+
+  useEffect(() => {
     api.getWorlds().then((d) => setWorlds(d.worlds)).catch((e) => setError(e.message));
   }, []);
 
-  const loadStats = (pid: string) => {
-    api.getPlayerStats(pid).then(setStats).catch(() => {});
+  const loadStats = () => {
+    api.getStats().then(setStats).catch(() => {});
   };
 
   useEffect(() => {
-    loadStats(playerId);
-  }, [playerId]);
-
-  const savePlayer = () => {
-    const clean = nameInput.trim();
-    if (!clean) return;
-    localStorage.setItem("munch_player", clean);
-    setPlayerId(clean);
-    setEditingName(false);
-  };
+    if (profile) {
+      loadStats();
+    }
+  }, [profile]);
 
   const openLevel = (worldId: WorldID, levelNum: number) => {
     api
@@ -40,6 +41,14 @@ export default function App() {
       .then((level) => setActiveLevel({ level, isDaily: false }))
       .catch((e) => setError(e.message));
   };
+
+  if (booting) {
+    return <div className="min-h-dvh flex items-center justify-center text-slate-400">Loading...</div>;
+  }
+
+  if (!profile) {
+    return <ProfileGate onAuthenticated={setProfile} />;
+  }
 
   if (activeLevel) {
     const w = worlds.find((x) => x.id === activeLevel.level.worldId);
@@ -49,15 +58,14 @@ export default function App() {
       <Stage
         level={activeLevel.level}
         isDaily={activeLevel.isDaily}
-        playerId={playerId}
         onExit={(refresh) => {
           setActiveLevel(null);
-          if (refresh) loadStats(playerId);
+          if (refresh) loadStats();
         }}
         onNextLevel={
           hasNext
             ? () => {
-                loadStats(playerId);
+                loadStats();
                 openLevel(activeLevel.level.worldId, activeLevel.level.levelNum + 1);
               }
             : undefined
@@ -71,38 +79,42 @@ export default function App() {
   return (
     <div className="min-h-dvh max-w-md mx-auto flex flex-col p-4 safe-top safe-bottom space-y-4">
       {/* Header */}
-      <header className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-black tracking-tight text-white">MunchMath</h1>
-          <div className="text-xs text-slate-400">
-            {stats?.rank ?? "Sprout"} · {stats?.totalXp ?? 0} XP · ⭐ {stats?.totalStars ?? 0} · 🔥 {stats?.dailyStreak ?? 0}d
+      <header className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <div
+            className="h-9 w-9 rounded-full flex items-center justify-center font-bold text-sm text-white shrink-0"
+            style={{ backgroundColor: profile.avatar_color }}
+          >
+            {profile.name[0]?.toUpperCase()}
+          </div>
+          <div>
+            <h1 className="text-base font-black tracking-tight text-white leading-tight">
+              MunchMath · <span className="text-indigo-300">{profile.name}</span>
+            </h1>
+            <div className="text-xs text-slate-400">
+              {stats?.rank ?? "Sprout"} · {stats?.totalXp ?? 0} XP · ⭐ {stats?.totalStars ?? 0} · 🔥 {stats?.dailyStreak ?? 0}d
+            </div>
           </div>
         </div>
 
-        {editingName ? (
-          <div className="flex gap-1.5">
-            <input
-              value={nameInput}
-              onChange={(e) => setNameInput(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && savePlayer()}
-              className="w-24 px-2 py-1 rounded-lg bg-slate-800 border border-slate-600 text-sm text-white"
-              autoFocus
-            />
-            <button onClick={savePlayer} className="px-2.5 py-1 rounded-lg bg-indigo-500 text-xs font-bold text-white">
-              OK
-            </button>
-          </div>
-        ) : (
-          <button
-            onClick={() => {
-              setNameInput(playerId);
-              setEditingName(true);
-            }}
-            className="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-sm font-bold text-indigo-300"
-          >
-            👤 {playerId}
-          </button>
-        )}
+        <button
+          onClick={async () => {
+            await api.logout();
+            setProfile(null);
+            setStats(null);
+            setActiveLevel(null);
+            setSelectedWorld(null);
+          }}
+          className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white transition"
+          title="Switch Profile"
+          aria-label="Switch Profile"
+        >
+          <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" x2="9" y1="12" y2="12" />
+          </svg>
+        </button>
       </header>
 
       {error && (

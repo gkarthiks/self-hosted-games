@@ -6,7 +6,7 @@ import { MonsterSprite } from "./MonsterSprite";
 
 interface Props {
   battle: Battle;
-  playerId: string;
+  playerName: string;
   onExit: (refreshStats: boolean) => void;
 }
 
@@ -17,7 +17,7 @@ function streakMultiplier(streak: number) {
   return 1;
 }
 
-export function BattleScreen({ battle, playerId, onExit }: Props) {
+export function BattleScreen({ battle, playerName, onExit }: Props) {
   const bossMaxHp = battle.boss?.maxHp ?? battle.questions.length * 20;
   const bossAttack = battle.boss?.attackDamage ?? 20;
 
@@ -76,7 +76,6 @@ export function BattleScreen({ battle, playerId, onExit }: Props) {
     let xpEarned = finalCorrect * 10;
     try {
       const saved = await api.completeBattle({
-        playerId,
         mode: battle.mode,
         seed: battle.seed,
         bossId: battle.boss?.id,
@@ -218,7 +217,7 @@ export function BattleScreen({ battle, playerId, onExit }: Props) {
               </div>
               {duelBoard.map((entry, idx) => (
                 <div key={`${entry.playerId}-${idx}`} className="flex items-center justify-between text-sm py-1 border-t border-slate-800">
-                  <span className="font-semibold text-white">#{idx + 1} {entry.playerId}</span>
+                  <span className="font-semibold text-white">#{idx + 1} {entry.playerName || entry.playerId}</span>
                   <span className="text-slate-300">
                     {entry.correctCount}/{entry.totalQuestions} · {(entry.durationMs / 1000).toFixed(1)}s
                   </span>
@@ -288,7 +287,7 @@ export function BattleScreen({ battle, playerId, onExit }: Props) {
         {/* Streak & Player HP */}
         <div className="w-full mt-2 space-y-2">
           <div className="flex items-center justify-between text-xs font-bold">
-            <span className="text-emerald-300">{playerId}: {playerHp}/{battle.playerMaxHp} HP</span>
+            <span className="text-emerald-300">{playerName}: {playerHp}/{battle.playerMaxHp} HP</span>
             <span className={`px-2 py-0.5 rounded-full ${mult > 1 ? "bg-amber-500/20 text-amber-300 border border-amber-400/40" : "text-slate-400"}`}>
               Streak {streak} {mult > 1 ? `· ${mult}x DMG` : ""}
             </span>

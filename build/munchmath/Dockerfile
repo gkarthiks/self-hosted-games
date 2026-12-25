@@ -13,6 +13,8 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/munchmath ./cmd/munchmath
 COPY internal/games/munchmath ./internal/games/munchmath
+COPY internal/platform ./internal/platform
+COPY migrations ./migrations
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/munchmath ./cmd/munchmath
 
 # Stage 3: Minimal runtime

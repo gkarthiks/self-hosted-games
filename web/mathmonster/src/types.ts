@@ -1,3 +1,12 @@
+export interface Profile {
+  id: string;
+  name: string;
+  age: number;
+  has_pin: boolean;
+  avatar_color: string;
+  created_at: string;
+}
+
 export type Topic =
   | "all"
   | "addition"
@@ -59,7 +68,6 @@ export interface Battle {
 }
 
 export interface BattleResult {
-  playerId: string;
   mode: BattleMode;
   seed: string;
   bossId?: string;
@@ -91,6 +99,7 @@ export interface PlayerStats {
 
 export interface DuelEntry {
   playerId: string;
+  playerName?: string;
   won: boolean;
   score: number;
   correctCount: number;

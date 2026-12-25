@@ -5,22 +5,27 @@ import (
 	"net/http"
 	"strconv"
 	"time"
+
+	"github.com/gkarthiks/self-hosted-games/internal/platform/auth"
 )
 
 type Handler struct {
 	store *Store
+	auth  *auth.Manager
 }
 
-func NewHandler(store *Store) *Handler {
-	return &Handler{store: store}
+func NewHandler(store *Store, authMgr *auth.Manager) *Handler {
+	return &Handler{store: store, auth: authMgr}
 }
 
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
+	req := h.auth.RequireAuth
 	mux.HandleFunc("GET /api/munchmath/worlds", h.handleListWorlds)
-	mux.HandleFunc("GET /api/munchmath/worlds/{worldId}/levels/{levelNum}", h.handleGetLevel)
-	mux.HandleFunc("GET /api/munchmath/daily", h.handleDailyLevel)
-	mux.HandleFunc("POST /api/munchmath/levels/complete", h.handleCompleteLevel)
-	mux.HandleFunc("GET /api/munchmath/players/{playerId}/stats", h.handlePlayerStats)
+	mux.Handle("GET /api/munchmath/worlds/{worldId}/levels/{levelNum}", req(http.HandlerFunc(h.handleGetLevel)))
+	mux.Handle("GET /api/munchmath/daily", req(http.HandlerFunc(h.handleDailyLevel)))
+	mux.Handle("POST /api/munchmath/levels/complete", req(http.HandlerFunc(h.handleCompleteLevel)))
+	mux.Handle("GET /api/munchmath/stats", req(http.HandlerFunc(h.handleMyStats)))
+	mux.Handle("GET /api/munchmath/players/{playerId}/stats", req(http.HandlerFunc(h.handlePlayerStats)))
 }
 
 func (h *Handler) handleListWorlds(w http.ResponseWriter, r *http.Request) {
@@ -56,15 +61,18 @@ func (h *Handler) handleDailyLevel(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleCompleteLevel(w http.ResponseWriter, r *http.Request) {
+	profileID, ok := auth.ProfileID(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "please select a profile")
+		return
+	}
+
 	var req LevelCompleteReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	if req.PlayerID == "" {
-		writeError(w, http.StatusBadRequest, "playerId is required")
-		return
-	}
+	req.PlayerID = profileID.String()
 
 	stars, xpEarned, err := h.store.RecordClear(r.Context(), req)
 	if err != nil {
@@ -78,8 +86,31 @@ func (h *Handler) handleCompleteLevel(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (h *Handler) handleMyStats(w http.ResponseWriter, r *http.Request) {
+	profileID, ok := auth.ProfileID(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "please select a profile")
+		return
+	}
+	stats, err := h.store.GetPlayerStats(r.Context(), profileID.String())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to load player stats")
+		return
+	}
+	writeJSON(w, http.StatusOK, stats)
+}
+
 func (h *Handler) handlePlayerStats(w http.ResponseWriter, r *http.Request) {
+	profileID, ok := auth.ProfileID(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "please select a profile")
+		return
+	}
 	playerID := r.PathValue("playerId")
+	if playerID != profileID.String() {
+		writeError(w, http.StatusForbidden, "forbidden")
+		return
+	}
 	stats, err := h.store.GetPlayerStats(r.Context(), playerID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to load player stats")

@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"log"
 	"net/http"
 	"os"
@@ -11,44 +10,61 @@ import (
 	"syscall"
 	"time"
 
-	_ "github.com/jackc/pgx/v5/stdlib" // swap to your repo's existing postgres driver if different
+	"github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/gkarthiks/self-hosted-games/internal/games/mathmonster"
+	"github.com/gkarthiks/self-hosted-games/internal/platform/auth"
+	"github.com/gkarthiks/self-hosted-games/internal/platform/db"
+	"github.com/gkarthiks/self-hosted-games/internal/platform/profiles"
+	"github.com/gkarthiks/self-hosted-games/migrations"
 )
 
 func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
 	port := envOr("PORT", "8080")
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
 		log.Fatal("DATABASE_URL is required")
 	}
+	sessionSecret := envOr("SESSION_SECRET", "dev-only-change-in-k8s-secret")
+	secureCookie := envOr("COOKIE_SECURE", "true") == "true"
 	staticDir := envOr("STATIC_DIR", "./web/mathmonster/dist")
 
-	db, err := sql.Open("pgx", dsn)
+	pool, err := db.Connect(ctx, dsn)
 	if err != nil {
-		log.Fatalf("open db: %v", err)
+		log.Fatalf("database connect failed: %v", err)
 	}
-	defer db.Close()
+	defer pool.Close()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	if err := db.PingContext(ctx); err != nil {
-		log.Fatalf("ping db: %v", err)
+	if err := db.RunMigrations(ctx, pool, migrations.FS); err != nil {
+		log.Fatalf("migrations failed: %v", err)
 	}
 
-	store := mathmonster.NewStore(db)
+	sqlDB := stdlib.OpenDBFromPool(pool)
+	defer sqlDB.Close()
+
+	store := mathmonster.NewStore(sqlDB)
 	if err := store.Migrate(ctx); err != nil {
 		log.Fatalf("migrate mathmonster schema: %v", err)
 	}
 
+	authMgr := auth.NewManager(sessionSecret, secureCookie)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
 	})
 
-	mathmonster.NewHandler(store).RegisterRoutes(mux)
-	mux.Handle("/", spaHandler(staticDir))
+	profiles.NewHandler(pool, authMgr).RegisterRoutes(mux)
+	mathmonster.NewHandler(store, authMgr).RegisterRoutes(mux)
+
+	// Serve React SPA under /mathmonster/ with fallback to index.html for client-side routes.
+	mux.HandleFunc("GET /mathmonster", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/mathmonster/", http.StatusMovedPermanently)
+	})
+	mux.Handle("/mathmonster/", http.StripPrefix("/mathmonster", spaHandler(staticDir)))
 
 	srv := &http.Server{
 		Addr:              ":" + port,
@@ -63,9 +79,7 @@ func main() {
 		}
 	}()
 
-	stop := make(chan os.Signal, 1)
-	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
-	<-stop
+	<-ctx.Done()
 
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer shutdownCancel()

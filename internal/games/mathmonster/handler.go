@@ -6,25 +6,30 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/gkarthiks/self-hosted-games/internal/platform/auth"
 )
 
 type Handler struct {
 	store *Store
+	auth  *auth.Manager
 }
 
-func NewHandler(store *Store) *Handler {
-	return &Handler{store: store}
+func NewHandler(store *Store, authMgr *auth.Manager) *Handler {
+	return &Handler{store: store, auth: authMgr}
 }
 
 // RegisterRoutes mounts all Math Monster endpoints onto an existing http.ServeMux.
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
+	req := h.auth.RequireAuth
 	mux.HandleFunc("GET /api/mathmonster/realms", h.handleListRealms)
-	mux.HandleFunc("POST /api/mathmonster/battles/boss", h.handleStartBoss)
-	mux.HandleFunc("POST /api/mathmonster/battles/arena", h.handleStartArena)
-	mux.HandleFunc("GET /api/mathmonster/battles/daily", h.handleDailyBattle)
-	mux.HandleFunc("POST /api/mathmonster/battles/complete", h.handleCompleteBattle)
+	mux.Handle("POST /api/mathmonster/battles/boss", req(http.HandlerFunc(h.handleStartBoss)))
+	mux.Handle("POST /api/mathmonster/battles/arena", req(http.HandlerFunc(h.handleStartArena)))
+	mux.Handle("GET /api/mathmonster/battles/daily", req(http.HandlerFunc(h.handleDailyBattle)))
+	mux.Handle("POST /api/mathmonster/battles/complete", req(http.HandlerFunc(h.handleCompleteBattle)))
 	mux.HandleFunc("GET /api/mathmonster/duels/{seed}", h.handleDuelLeaderboard)
-	mux.HandleFunc("GET /api/mathmonster/players/{playerId}/stats", h.handlePlayerStats)
+	mux.Handle("GET /api/mathmonster/stats", req(http.HandlerFunc(h.handleMyStats)))
+	mux.Handle("GET /api/mathmonster/players/{playerId}/stats", req(http.HandlerFunc(h.handlePlayerStats)))
 }
 
 func (h *Handler) handleListRealms(w http.ResponseWriter, r *http.Request) {
@@ -94,15 +99,18 @@ func (h *Handler) handleDailyBattle(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) handleCompleteBattle(w http.ResponseWriter, r *http.Request) {
+	profileID, ok := auth.ProfileID(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "please select a profile")
+		return
+	}
+
 	var res BattleResult
 	if err := json.NewDecoder(r.Body).Decode(&res); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
-	if res.PlayerID == "" {
-		writeError(w, http.StatusBadRequest, "playerId is required")
-		return
-	}
+	res.PlayerID = profileID.String()
 
 	xpEarned, err := h.store.RecordBattle(r.Context(), res)
 	if err != nil {
@@ -128,8 +136,31 @@ func (h *Handler) handleDuelLeaderboard(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
+func (h *Handler) handleMyStats(w http.ResponseWriter, r *http.Request) {
+	profileID, ok := auth.ProfileID(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "please select a profile")
+		return
+	}
+	stats, err := h.store.GetPlayerStats(r.Context(), profileID.String())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to load player stats")
+		return
+	}
+	writeJSON(w, http.StatusOK, stats)
+}
+
 func (h *Handler) handlePlayerStats(w http.ResponseWriter, r *http.Request) {
+	profileID, ok := auth.ProfileID(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "please select a profile")
+		return
+	}
 	playerID := r.PathValue("playerId")
+	if playerID != profileID.String() {
+		writeError(w, http.StatusForbidden, "forbidden")
+		return
+	}
 	stats, err := h.store.GetPlayerStats(r.Context(), playerID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to load player stats")

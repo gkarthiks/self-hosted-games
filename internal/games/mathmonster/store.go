@@ -57,6 +57,7 @@ type PlayerStats struct {
 
 type DuelEntry struct {
 	PlayerID       string    `json:"playerId"`
+	PlayerName     string    `json:"playerName,omitempty"`
 	Won            bool      `json:"won"`
 	Score          int       `json:"score"`
 	CorrectCount   int       `json:"correctCount"`
@@ -189,10 +190,11 @@ func (s *Store) GetPlayerStats(ctx context.Context, playerID string) (*PlayerSta
 
 func (s *Store) GetDuelLeaderboard(ctx context.Context, seed string) ([]DuelEntry, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT player_id, won, score, correct_count, total_questions, max_streak, duration_ms, completed_at
-		FROM mm_battles
-		WHERE mode = 'duel' AND seed = $1
-		ORDER BY won DESC, correct_count DESC, duration_ms ASC
+		SELECT b.player_id, COALESCE(p.name, b.player_id), b.won, b.score, b.correct_count, b.total_questions, b.max_streak, b.duration_ms, b.completed_at
+		FROM mm_battles b
+		LEFT JOIN profiles p ON p.id::text = b.player_id
+		WHERE b.mode = 'duel' AND b.seed = $1
+		ORDER BY b.won DESC, b.correct_count DESC, b.duration_ms ASC
 		LIMIT 20
 	`, seed)
 	if err != nil {
@@ -203,7 +205,7 @@ func (s *Store) GetDuelLeaderboard(ctx context.Context, seed string) ([]DuelEntr
 	entries := []DuelEntry{}
 	for rows.Next() {
 		var e DuelEntry
-		if err := rows.Scan(&e.PlayerID, &e.Won, &e.Score, &e.CorrectCount, &e.TotalQuestions, &e.MaxStreak, &e.DurationMs, &e.CompletedAt); err != nil {
+		if err := rows.Scan(&e.PlayerID, &e.PlayerName, &e.Won, &e.Score, &e.CorrectCount, &e.TotalQuestions, &e.MaxStreak, &e.DurationMs, &e.CompletedAt); err != nil {
 			return nil, err
 		}
 		entries = append(entries, e)

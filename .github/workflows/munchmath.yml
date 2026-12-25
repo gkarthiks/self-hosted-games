@@ -6,6 +6,8 @@ on:
     paths:
       - "cmd/munchmath/**"
       - "internal/games/munchmath/**"
+      - "internal/platform/**"
+      - "migrations/**"
       - "web/munchmath/**"
       - "build/munchmath/Dockerfile"
       - "go.mod"
